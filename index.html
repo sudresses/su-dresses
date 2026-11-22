@@ -274,6 +274,7 @@ async function enter(session){
 }
 let tries=0;
 async function doLogin(){
+  await ready;if(!sb){toast('الاتصال مش جاهز. اعملي تحديث للصفحة');return}
   const ph=phoneN($('#lp').value),pw=$('#lw').value;
   if(!ph||!pw){toast('اكتبي رقم الموبايل وكلمة المرور');return}
   if(tries>=5){toast('محاولات كتير. استني دقيقة وجرّبي تاني');return}
@@ -284,6 +285,7 @@ async function doLogin(){
   location.hash='home';render();
 }
 async function doSetup(){
+  await ready;if(!sb){toast('الاتصال مش جاهز. اعملي تحديث للصفحة');return}
   const nm=$('#sn').value.trim(),ph=phoneN($('#sp').value),pw=$('#sw').value;
   if(!nm||ph.length<10||pw.length<6){toast('الاسم والموبايل وكلمة مرور 6 حروف على الأقل');return}
   const r=await sb.auth.signUp({email:mailOf(ph),password:pw,options:{data:{name:nm}}});
@@ -391,8 +393,8 @@ function alerts(){
 }
 function render(){
   const root=$('#app');
-  if(!L.boot){root.innerHTML='<div class="login"><div class="card"><h2>SU Dresses</h2><p class="mu">بنحمّل البيانات…</p></div></div>';return}
-  if(!db){const nolib=!window.supabase;root.innerHTML='<div class="login"><div class="card"><h2>SU Dresses</h2><p class="mu">'+(nolib?'تعذّر تحميل مكتبة الاتصال (النت بطيء أو محجوب). اعملي تحديث للصفحة، ولو اتكررت جرّبي نت تاني.':'إعدادات الاتصال بقاعدة البيانات ناقصة. افتحي ملف config.js وحطي رابط Supabase والمفتاح.')+'</p><button class="btn" onclick="location.reload()">تحديث</button></div></div>';return}
+  if(!L.boot&&!L.pre){root.innerHTML='<div class="login"><div class="card"><h2>SU Dresses</h2><p class="mu">بنحمّل البيانات…</p></div></div>';return}
+  if(L.boot&&!db){const nolib=!window.supabase;root.innerHTML='<div class="login"><div class="card"><h2>SU Dresses</h2><p class="mu">'+(nolib?'تعذّر تحميل مكتبة الاتصال (النت بطيء أو محجوب). اعملي تحديث للصفحة، ولو اتكررت جرّبي نت تاني.':'إعدادات الاتصال بقاعدة البيانات ناقصة. افتحي ملف config.js وحطي رابط Supabase والمفتاح.')+'</p><button class="btn" onclick="location.reload()">تحديث</button></div></div>';return}
   if(!U.me){
     let ph='';try{ph=localStorage.getItem('su_ph')||''}catch(e){}
     const first=!!U.first;
@@ -612,6 +614,8 @@ function vReports(){
   const net=rev-exp,pnet=prev-pexp;
   const held=sum(bs,b=>Math.max(0,depHeld(b))),fines=sum(bs.filter(b=>b.returnedDay>=f&&b.returnedDay<=t),b=>b.fine);
   const unc=sum(bs.filter(b=>b.status==='delivered'),b=>Math.max(0,(+b.dep||0)-depIn(b)));
+  const hl=bs.filter(b=>depHeld(b)>0).sort((a,b)=>(a.deliverDate||'')<(b.deliverDate||'')?1:-1);
+  const heldCard=hl.length?'<div class="card"><h3>التأمينات المعلقة ('+hl.length+')</h3><p class="sub">دوسي على الحجز لتفتحيه. "رد" بيرجّع التأمين للعميلة. ولو الحجز تجريبي افتحيه واحذفيه.</p><div class="list">'+hl.map(b=>'<div class="row" style="grid-template-columns:1fr auto auto" onclick="A.bk(\''+b.id+'\')"><span><b>#'+E(bkNo(b))+'</b> · '+E(clientName(b.clientId))+' <span class="sub">· '+E(depStatus(b)[0])+'</span></span><b>'+money(depHeld(b))+'</b><button class="btn sm good" onclick="event.stopPropagation();A.depRefundAsk(\''+b.id+'\')">رد</button></div>').join('')+'</div></div>':'';
   const cap=sum(Object.keys(S.costs),c=>S.costs[c].cost);
   const inR=bs.filter(b=>b.deliverDate>=f&&b.deliverDate<=t&&b.status!=='cancelled');
   const inP=bs.filter(b=>b.deliverDate>=pf&&b.deliverDate<=pt&&b.status!=='cancelled');
@@ -625,7 +629,7 @@ function vReports(){
   return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div class="tabs" style="flex:1;min-width:260px">'+[['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري'],['yearly','سنوي']].map(x=>'<button class="'+(per===x[0]?'on':'')+'" onclick="A.rper(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div><input class="in" type="date" id="rd" style="max-width:190px" value="'+U.rdate+'" onchange="A.rdate(this.value)"><span class="chip-d" style="display:flex">'+fd(f)+' — '+fd(t)+'</span><button class="btn" onclick="A.csv()">تصدير CSV للحجوزات</button></div>'
   +'<div class="g4 k2">'+st('صافي الربح','<span class="tnum">'+money(net)+'</span>',chg(net,pnet))+st('الخصومات في الفترة','<span class="tnum">'+money(disc)+'</span>',chg(disc,pdisc,1))+st('إجمالي المصاريف','<span class="tnum">'+money(exp)+'</span>',chg(exp,pexp,1))+st('إجمالي الإيرادات','<span class="tnum">'+money(rev)+'</span>',chg(rev,prev))+'</div>'
   +'<h3 style="margin:6px 0 0">التأمينات</h3><div class="g3"><div class="card kpi"><small>فلوس مش بتاعتنا</small><b style="color:var(--info)">'+money(held)+'</b><span class="s">تأمينات لسه معانا ولازم ترجع لأصحابها</span></div><div class="card kpi"><small>مكسب من خصومات التأمين</small><b class="up">'+money(fines)+'</b><span class="s">الجزء اللي الأتيليه مسكه مقابل تلف خلال المدة</span></div><div class="card kpi"><small>تأمينات قطعها بره ولسه ماتقبضتش</small><b class="dn">'+money(unc)+'</b><span class="s">قطع مشيت مع العميلات والتأمين لسه ما اتدفعش</span></div></div>'
-  +'<h3 style="margin:6px 0 0">رأس المال والاسترداد</h3><div class="card kpi"><small>رأس المال في القطع</small><b style="color:var(--info)">'+money(cap)+'</b><span class="s">محسوب على '+Object.keys(S.costs).filter(c=>+S.costs[c].cost).length+' قطعة من '+Object.keys(S.items).length+'. مش مصروف ومش داخل في الأرباح.</span></div>'
+  +heldCard+'<h3 style="margin:6px 0 0">رأس المال والاسترداد</h3><div class="card kpi"><small>رأس المال في القطع</small><b style="color:var(--info)">'+money(cap)+'</b><span class="s">محسوب على '+Object.keys(S.costs).filter(c=>+S.costs[c].cost).length+' قطعة من '+Object.keys(S.items).length+'. مش مصروف ومش داخل في الأرباح.</span></div>'
   +'<div class="card"><h3>أداء البائعات</h3><p class="sub">الحجوزات بتاريخ التسليم داخل الفترة.</p>'+barRows(sellerBars,a=>a.c+' حجز · '+money(a.v))+'</div>'
   +'<div class="card kpi"><small>حجوزات بتاريخ التسليم</small><b>'+inR.length+'</b><span class="s '+(inR.length>=inP.length?'up':'dn')+'">'+(inR.length>=inP.length?'↑':'↓')+' '+Math.abs(inR.length-inP.length)+' حجز عن الفترة السابقة</span></div>'
   +'<div class="g3"><div class="card"><h3>أكتر الفساتين تأجيرًا</h3>'+barRows(top,a=>a.v+' مرة')+'</div><div class="card"><h3>مقاسات الصدر الأكتر طلبًا</h3>'+barRows(sizes,a=>a.v+' مرة')+'</div><div class="card"><h3>الألوان الأكتر طلبًا</h3>'+barRows(cols,a=>a.v+' مرة')+'</div></div>';
@@ -708,6 +712,8 @@ function bkModal(id){
     acts+='<button class="btn out" onclick="A.receipt(\''+id+'\')">الإيصال</button>';
     if(c.mobile)acts+='<a class="btn out" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/2'+E(c.mobile)+'">'+ic('wa')+'واتساب</a>';
     if(adm&&(b.status==='delivered'||b.status==='returned'||b.status==='cancelled'))acts+='<button class="btn sec" onclick="A.stepBack(\''+id+'\')">تصحيح: رجّع خطوة</button>';
+    if(adm&&depHeld(b)>0)acts+='<button class="btn good" onclick="A.depRefundAsk(\''+id+'\')">رد التأمين ('+mm(depHeld(b))+')</button>';
+    if(adm)acts+='<button class="btn bad" onclick="A.bkDel(\''+id+'\')">حذف الحجز</button>';
     return['تفاصيل الحجز',h+'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+acts+'</div>',0];
   };
 }
@@ -802,7 +808,7 @@ const A={
   },
   itemView(code){openM(()=>{const it=S.items[code];if(!it)return null;const inf=itemInfo(code),adm=isAdm(),bs=bkList().filter(b=>b.itemCode===code&&b.status!=='cancelled').sort((a,b)=>b.deliverDate<a.deliverDate?-1:1);const kv=(l,v)=>'<div class="kv"><span>'+l+'</span><b>'+v+'</b></div>';
     const cost=(S.costs[code]||{}).cost;
-    return['#'+E(code),(S.photos[code]?'<img class="pimg big" alt="" src="'+S.photos[code].data+'">':'')+'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:19px">'+E(it.name||'')+'</b>'+statTag(inf.st,IST)+'</div>'+kv('اللون',E(it.color||'—'))+(DCN[catOf(it)]?kv('التصنيف','فساتين '+DCN[catOf(it)]):'')+(it.isNew?kv('الكوليكشن','✦ New Collection'):'')+kv('سعر الإيجار',money(it.rent))+kv('مبلغ التأمين',money(it.deposit))+kv('اتأجرت',inf.count+' مرة')+(adm?kv('سعر الشراء',cost?money(cost):'—')+kv('إيراد القطعة',money(inf.rev))+(cost?kv('العائد',Math.round(inf.rev/cost*100)+'%'):''):'')+'<h4 style="margin:6px 0 0">الجدول الزمني</h4><div class="list">'+(bs.length?bs.slice(0,12).map(b=>'<div class="row" style="grid-template-columns:1fr auto" onclick="A.bk(\''+b.id+'\')"><span>'+E(clientName(b.clientId))+'<span class="sub" style="display:block">'+fd(b.deliverDate)+' ← '+fd(b.returnDate)+'</span></span>'+statTag(b.status,ST)+'</div>').join(''):'<p class="mu">مفيش حجوزات.</p>')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="A.bkForm(\''+code+'\')">'+ic('plus')+'حجز جديد</button><button class="btn out" onclick="A.itemForm(\''+code+'\')">تعديل</button><button class="btn out" onclick="A.itemCopy(\''+code+'\')">نسخ رابط الموقع</button><button class="btn out" onclick="A.itemWa(\''+code+'\')">مشاركة واتساب</button></div>',0]})},
+    return['#'+E(code),(S.photos[code]?'<img class="pimg big" alt="" src="'+S.photos[code].data+'">':'')+'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:19px">'+E(it.name||'')+'</b>'+statTag(inf.st,IST)+'</div>'+kv('اللون',E(it.color||'—'))+(DCN[catOf(it)]?kv('التصنيف','فساتين '+DCN[catOf(it)]):'')+(it.isNew?kv('الكوليكشن','✦ New Collection'):'')+kv('سعر الإيجار',money(it.rent))+kv('مبلغ التأمين',money(it.deposit))+kv('اتأجرت',inf.count+' مرة')+(adm?kv('سعر الشراء',cost?money(cost):'—')+kv('إيراد القطعة',money(inf.rev))+(cost?kv('العائد',Math.round(inf.rev/cost*100)+'%'):''):'')+'<h4 style="margin:6px 0 0">الجدول الزمني</h4><div class="list">'+(bs.length?bs.slice(0,12).map(b=>'<div class="row" style="grid-template-columns:1fr auto" onclick="A.bk(\''+b.id+'\')"><span>'+E(clientName(b.clientId))+'<span class="sub" style="display:block">'+fd(b.deliverDate)+' ← '+fd(b.returnDate)+'</span></span>'+statTag(b.status,ST)+'</div>').join(''):'<p class="mu">مفيش حجوزات.</p>')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="A.bkForm(\''+code+'\')">'+ic('plus')+'حجز جديد</button><button class="btn out" onclick="A.itemForm(\''+code+'\')">تعديل</button><button class="btn out" onclick="A.itemCopy(\''+code+'\')">نسخ رابط الموقع</button><button class="btn out" onclick="A.itemWa(\''+code+'\')">مشاركة واتساب</button>'+(isAdm()?'<button class="btn bad" onclick="A.itemDel(\''+code+'\')">حذف القطعة</button>':'')+'</div>',0]})},
   itemUrl(code){return new URL('store.html',location.href).href.split('#')[0]+'#'+code},
   itemTxt(code){const it=S.items[code]||{};return 'شوفي الفستان ده من SU Dresses: '+(it.name||code)+(+it.rent?' - إيجار '+money(it.rent):'')+'\n'+A.itemUrl(code)},
   async itemCopy(code){try{await navigator.clipboard.writeText(A.itemUrl(code));toast('اتنسخ الرابط')}catch(e){prompt('انسخي الرابط:',A.itemUrl(code))}},
@@ -943,6 +949,14 @@ const A={
   },
   async depCollect(id){const b=Object.assign({id},S.bookings[id]),t=TODAY();await run(async()=>{await save('payments','p'+uid(),{bookingId:id,amount:(+b.dep)-depIn(b),method:'كاش',kind:'deposit',label:'تأمين',day:t,at:t+'T'+nowT(),clientName:clientName(b.clientId)});logA('تحصيل تأمين',bkNo(b))},'اتسجّل')},
   async depRefund(id){const b=Object.assign({id},S.bookings[id]),t=TODAY();await run(async()=>{await save('payments','p'+uid(),{bookingId:id,amount:depHeld(b),method:'كاش',kind:'refund',label:'رد تأمين',day:t,at:t+'T'+nowT(),clientName:clientName(b.clientId)});logA('رد تأمين',bkNo(b))},'اترد')},
+  depRefundAsk(id){const b=Object.assign({id},S.bookings[id]);openM(sheet('رد التأمين','<p>هيتسجّل رد <b>'+money(depHeld(b))+'</b> للعميلة (كاش) وهيتشال من "فلوس مش بتاعتنا". مش بيأثر على الإيرادات.</p><button class="btn good" onclick="A.depRefundGo(\''+id+'\')">تأكيد الرد</button>'),{st:1})},
+  async depRefundGo(id){await A.depRefund(id);closeM()},
+  bkDel(id){const b=Object.assign({id},S.bookings[id]),ps=paysOf(id);openM(sheet('حذف الحجز','<p>هيتحذف الحجز <b>#'+E(bkNo(b))+'</b> ('+E(clientName(b.clientId))+') نهائيًا ومعاه كل دفعاته: إيجار '+money(sum(ps.filter(p=>p.kind==='rent'),p=>p.amount))+' وتأمين '+money(depIn(b))+'.</p><p class="sub">الإيرادات والتأمينات المعلقة هتقل بالمبالغ دي، ومفيش رجوع. لو العميلة فعلًا دفعت وعايزة تلغي، استخدمي "إلغاء الحجز" بدل الحذف.</p><button class="btn bad" onclick="A.bkDelGo(\''+id+'\')">أيوه، احذفي الحجز</button>'),{st:1})},
+  async bkDelGo(id){const b=S.bookings[id]||{};if(await run(async()=>{for(const k of Object.keys(S.payments).filter(k=>S.payments[k].bookingId===id))await del('payments',k);await del('bookings',id);logA('حذف حجز',bkNo(Object.assign({id},b)))},'اتحذف'))closeM()},
+  itemDel(code){const bs=bkList().filter(b=>b.itemCode===code),act=bs.filter(b=>b.status==='booked'||b.status==='delivered');
+    if(act.length){openM(sheet('مينفعش تتحذف دلوقتي','<p>القطعة <b>#'+E(code)+'</b> عليها '+act.length+' حجز شغال. إلغي الحجوزات دي أو خلّصيها الأول وبعدين احذفيها.</p>'),{st:1});return}
+    openM(sheet('حذف القطعة','<p>هتتحذف القطعة <b>#'+E(code)+'</b> '+E((S.items[code]||{}).name||'')+' مع صورتها وتكلفتها نهائيًا.'+(bs.length?' الحجوزات القديمة ('+bs.length+') هتفضل في السجلات.':'')+'</p><p class="sub">لو عايزة تخبيها بس من غير حذف، عدّلي القطعة واختاري "غير متاحة".</p><button class="btn bad" onclick="A.itemDelGo(\''+code+'\')">أيوه، احذفي القطعة</button>'),{st:1})},
+  async itemDelGo(code){if(await run(async()=>{await del('items',code);if(S.photos[code])await del('photos',code);if(S.costs[code])await del('costs',code);logA('حذف قطعة',code)},'اتحذفت'))closeM()},
   day(n){U.date=addD(U.date,n);render()},
   exp(k,v,r){U.exp[k]=v;if(r)render()},
   newTypeOn(){U.newType=true;render();setTimeout(()=>{const e=$('#nt');if(e)e.focus()},30)},
@@ -1038,12 +1052,14 @@ window.U=U;
 window.addEventListener('hashchange',()=>{U.q='';U.lim=50;render()});
 
 /* ---------- boot ---------- */
+let readyRes;const ready=new Promise(r=>{readyRes=r});
 (async function boot(){
+  try{L.pre=!Object.keys(localStorage).some(k=>/^sb-.*-auth-token/.test(k))}catch(e){L.pre=true}
   render();
   dl={async save(o){const b=o.data instanceof Blob?o.data:new Blob([o.data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=o.filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},600)}};
   try{
     const C=window.SU_CONFIG||{};
-    if(!C.url||!C.key||/PASTE/.test(C.url+C.key)||!window.supabase){db=null;L.boot=true;render();return}
+    if(!C.url||!C.key||/PASTE/.test(C.url+C.key)||!window.supabase){db=null;L.boot=true;render();readyRes();return}
     sb=window.supabase.createClient(C.url,C.key);
     sb2=window.supabase.createClient(C.url,C.key,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'su-aux'}});
     db=makeDb(sb);
@@ -1051,7 +1067,7 @@ window.addEventListener('hashchange',()=>{U.q='';U.lim=50;render()});
     const ss=await sb.auth.getSession();
     if(ss.data&&ss.data.session)await enter(ss.data.session);
   }catch(e){toast('مشكلة في الاتصال: '+(e.message||''))}
-  L.boot=true;render();
+  L.boot=true;render();readyRes();
 })();
 })();
 </script>
