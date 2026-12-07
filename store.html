@@ -197,8 +197,16 @@ function render(){
   $('#grid').innerHTML=list.map(i=>{const bz=r&&isBusy(i.code);return '<article class="card'+(bz?' busy':'')+'"><div class="ph" data-view="'+E(i.code)+'" data-ph="'+E(i.code)+'">'+(photos[i.code]?'<img alt="'+E(i.name)+'" src="'+photos[i.code]+'">':ICON)+(i.isNew?'<span class="nb">New Collection</span>':'')+(bz?'<span class="bz">محجوز في التواريخ دي</span>':'')+'</div><div class="cb"><b data-view="'+E(i.code)+'">'+E(i.name||i.code)+'</b><div class="m">'+(CATN[i.cat]?'فساتين '+CATN[i.cat]+' · ':'')+(i.color?E(i.color)+' · ':'')+'#'+E(i.code)+'</div><div class="price">'+(+i.rent?'<span>إيجار '+money(i.rent)+'</span>':'')+(+i.salePrice?'<span>شراء '+money(i.salePrice)+'</span>':'')+'</div><button class="btn sm" data-order="'+E(i.code)+'"'+(bz?' disabled':'')+'>'+(bz?'غير متاح في التواريخ دي':'اطلبي الآن')+'</button></div></article>'}).join('');
   if(items.length)msg(list.length?'':(r&&onlyAv?'مفيش قطع متاحة في التواريخ دي بالاختيار ده. جرّبي تواريخ أو تصنيف تاني.':'مفيش قطع في الاختيار ده دلوقتي. جرّبي تصنيف تاني.'));
 }
+function track(ev,code,force){try{
+  if(!sb)return;const k='su_t_'+ev+(code||'');
+  if(!force){if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}
+  const ref=(document.referrer||'').toLowerCase(),ua=navigator.userAgent||'';
+  const src=/FBAN|FBAV|FB_IAB/.test(ua)||/facebook|fb\.com|l\.facebook/.test(ref)||/fbclid/.test(location.search)?'فيسبوك':/Instagram/.test(ua)||/instagram/.test(ref)?'إنستجرام':/wa\.me|whatsapp/.test(ref)?'واتساب':(ref&&ref.indexOf(location.host)<0?'مواقع تانية':'مباشر');
+  const d=new Date();
+  sb.from('docs').insert({collection:'visits',id:'v'+uid(),data:{ev:ev,code:code||'',day:d.toISOString().slice(0,10),at:d.toISOString(),src:src,dev:/Mobi|Android|iPhone/i.test(ua)?'موبايل':'كمبيوتر'}}).then(function(){},function(){});
+}catch(e){}}
 function itemView(code){
-  const it=items.find(i=>i.code===code);if(!it)return;
+  const it=items.find(i=>i.code===code);if(!it)return;track('item',code);
   const bz=rng()&&isBusy(code);
   const txt='شوفي الفستان ده من SU Dresses: '+(it.name||code)+(+it.rent?' - إيجار '+money(it.rent):'')+'\n'+siteUrl(code);
   open(it.name||it.code,'<div class="big">'+(photos[code]?'<img alt="'+E(it.name||'')+'" src="'+photos[code]+'">':ICON)+(it.isNew?'<span class="nb">New Collection</span>':'')+'</div>'
@@ -231,7 +239,7 @@ async function boot(){
   if(r.error){msg('مقدرناش نحمّل الفساتين دلوقتي. جرّبي تاني بعد شوية.');return}
   items=r.data.map(x=>Object.assign({code:x.id},x.data)).filter(i=>!i.off&&!i.hideStore);
   items.forEach(i=>{if(i.cat==='engage')i.cat='soiree'});
-  msg(items.length?'':'لسه مفيش قطع معروضة. ارجعي قريب.');
+  msg(items.length?'':'لسه مفيش قطع معروضة. ارجعي قريب.');track('visit');
   render();loadPhotos(items.map(i=>i.code));fromHash();
   try{const rb=await sb.rpc('store_busy');if(!rb.error&&Array.isArray(rb.data)){busy=rb.data;$('#datebox').hidden=false;render()}}catch(e){}
 }
@@ -255,7 +263,7 @@ async function send(data,btn,errEl,okTitle,okText){
   const row={collection:'orders',id:'o'+uid(),data:Object.assign({status:'new',createdAt:new Date().toISOString(),source:'web'},data)};
   const r=await sb.from('docs').insert(row);
   if(r.error){btn.disabled=false;btn.textContent='إرسال الطلب';errEl.textContent='مقدرناش نبعت الطلب. جرّبي تاني أو كلّمينا واتساب.';return}
-  stamp();done(okTitle,okText);
+  stamp();track('order','',1);done(okTitle,okText);
 }
 
 /* ---------- order a dress / bag ---------- */
