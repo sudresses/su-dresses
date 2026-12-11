@@ -592,7 +592,7 @@ function vFit(){
 }
 
 function vVisitors(){
-  const t=TODAY(),vs=Object.keys(S.visits||{}).map(k=>S.visits[k]);
+  const t=TODAY(),vs=Object.keys(S.visits||{}).map(k=>{const v=S.visits[k],d=v.at?new Date(v.at):null;return Object.assign({},v,{day:d&&!isNaN(d)?ymd(d):v.day})});
   const cnt=(ev,a,b)=>vs.filter(v=>v.ev===ev&&v.day>=a&&v.day<=b).length;
   const P=[['النهارده',t,t],['آخر 7 أيام',addD(t,-6),t],['آخر 30 يوم',addD(t,-29),t]];
   const cards='<div class="g3">'+P.map(p=>'<div class="card kpi"><small>'+p[0]+'</small><b>'+cnt('visit',p[1],p[2])+' زيارة</b><span class="s">'+cnt('item',p[1],p[2])+' مشاهدة فستان · '+cnt('order',p[1],p[2])+' طلب</span></div>').join('')+'</div>';
@@ -642,14 +642,16 @@ function alertList(al){
 function vDresses(){
   const f=U.f.dr||{};const q=norm(U.q);
   let items=Object.keys(S.items).map(c=>Object.assign({code:c,info:itemInfo(c)},S.items[c]));
+  const hasF=!!(f.kind||f.cat||f.nw||f.st);
+  if(q){const toks=q.split(' ').filter(Boolean);items=items.filter(i=>{const h=norm(i.code+' '+(i.name||'')+' '+(i.color||'')+' '+(i.size||'')+' '+(i.fabric||'')+' '+(i.notes||'')+' '+(DCN[catOf(i)]||''));return toks.every(t=>h.includes(t))})}
+  else{
   if(f.kind)items=items.filter(i=>i.kind===f.kind);
   if(f.cat)items=items.filter(i=>catOf(i)===f.cat);
   if(f.nw)items=items.filter(i=>i.isNew);
-  if(f.st)items=items.filter(i=>i.info.st===f.st);
-  if(q)items=items.filter(i=>norm(i.code+' '+i.name+' '+i.color+' '+(i.size||'')+' '+(i.fabric||'')).includes(q));
+  if(f.st)items=items.filter(i=>i.info.st===f.st);}
   items.sort((a,b)=>a.code<b.code?-1:1);
   const adm=isAdm();
-  return '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+(can('items')?'<button class="btn" onclick="A.itemForm()">'+ic('plus')+'قطعة جديدة</button>':'')+'<div class="sbox" style="width:260px;max-width:100%">'+ic('search')+'<input id="q" placeholder="كود، اسم أو لون" value="'+E(U.q)+'" oninput="A.setQ(this.value)"></div><div class="pills">'+[['','الكل'],['dress','فساتين'],['bag','شنط وكلتش']].map(k=>'<button class="pill '+((f.kind||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'kind\',\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div><div class="pills">'+[['','كل التصنيفات']].concat(DCATS).map(k=>'<button class="pill '+((f.cat||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'cat\',\''+k[0]+'\')">'+(k[0]?'فساتين ':'')+k[1]+'</button>').join('')+'<button class="pill '+(f.nw?'on':'')+'" onclick="A.setF(\'dr\',\'nw\','+(f.nw?'\'\'':'1')+')">✦ New Collection</button></div><div class="pills">'+[['','كل الحالات'],['available','متاح'],['out','خارج'],['prep','تجهيز'],['reserved','محجوزة']].map(k=>'<button class="pill '+((f.st||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'st\',\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div><span class="sub">'+items.length+' قطعة</span></div>'
+  return '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">'+(can('items')?'<button class="btn" onclick="A.itemForm()">'+ic('plus')+'قطعة جديدة</button>':'')+'<div class="sbox" style="width:260px;max-width:100%">'+ic('search')+'<input id="q" placeholder="كود، اسم أو لون" value="'+E(U.q)+'" oninput="A.setQ(this.value)"></div><div class="pills">'+[['','الكل'],['dress','فساتين'],['bag','شنط وكلتش']].map(k=>'<button class="pill '+((f.kind||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'kind\',\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div><div class="pills">'+[['','كل التصنيفات']].concat(DCATS).map(k=>'<button class="pill '+((f.cat||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'cat\',\''+k[0]+'\')">'+(k[0]?'فساتين ':'')+k[1]+'</button>').join('')+'<button class="pill '+(f.nw?'on':'')+'" onclick="A.setF(\'dr\',\'nw\','+(f.nw?'\'\'':'1')+')">✦ New Collection</button></div><div class="pills">'+[['','كل الحالات'],['available','متاح'],['out','خارج'],['prep','تجهيز'],['reserved','محجوزة']].map(k=>'<button class="pill '+((f.st||'')===k[0]?'on':'')+'" onclick="A.setF(\'dr\',\'st\',\''+k[0]+'\')">'+k[1]+'</button>').join('')+'</div><span class="sub">'+items.length+' قطعة'+(q?' · البحث في كل القطع بغض النظر عن الفلاتر':'')+'</span>'+(hasF&&!q?'<button class="pill" onclick="U.f.dr={};render()">مسح الفلاتر</button>':'')+'</div>'
   +(items.length?'<div class="gauto">'+items.map(i=>{const roi=adm&&S.costs[i.code]&&+S.costs[i.code].cost?Math.round(i.info.rev/+S.costs[i.code].cost*100):null;return '<div class="card dcard" onclick="A.itemView(\''+i.code+'\')"><div class="ph'+(S.photos[i.code]?' has':'')+'">'+(S.photos[i.code]?'<img alt="" src="'+S.photos[i.code].data+'">':ic(i.kind==='bag'?'bag':'dress'))+statTag(i.info.st,IST)+(i.isNew?'<span class="nwb">New Collection</span>':'')+'<span class="code">#'+E(i.code)+'</span></div><b>'+E(i.name||'—')+'</b><div class="pills"><span class="pill" style="padding:0 10px">'+(i.kind==='bag'?'شنطة':'فستان')+'</span>'+(DCN[catOf(i)]?'<span class="pill" style="padding:0 10px">'+DCN[catOf(i)]+'</span>':'')+(i.color?'<span class="pill" style="padding:0 10px">'+E(i.color)+'</span>':'')+(i.size?'<span class="pill" style="padding:0 10px">مقاس '+E(i.size)+'</span>':'')+'</div><div class="sub">اتأجرت <b>'+i.info.count+'</b> مرة'+(i.info.next?' · حجز جاي '+fd(i.info.next.deliverDate):'')+'</div><div class="kv" style="padding:4px 0"><span>سعر الإيجار</span><b>'+money(i.rent)+'</b></div><div class="kv" style="padding:4px 0"><span>مبلغ التأمين</span><b>'+money(i.deposit)+'</b></div>'+(roi!=null?'<div class="kv" style="padding:4px 0;border:0"><span>العائد</span><b>'+roi+'%</b></div><div class="bar"><i style="width:'+Math.min(100,roi/2)+'%"></i></div>':'')+'</div>'}).join('')+'</div>':'<div class="card mu">مفيش قطع. ضيفي أول قطعة من زرار "قطعة جديدة".</div>');
 }
 
