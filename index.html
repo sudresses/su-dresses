@@ -857,8 +857,9 @@ function vGuide(){
 }
 
 /* ---------- modals ---------- */
-function itemOpts(dF,dT,sel,except){
-  return Object.keys(S.items).sort().map(c=>{const it=S.items[c];const cf=dF&&dT&&dT>=dF?conflict(c,dF,dT,except):null;const off=it.off;return '<option value="'+E(c)+'" '+(c===sel?'selected':'')+((cf||off)?' disabled':'')+'>'+E(c)+' · '+E(it.name||'')+' · '+mm(it.rent)+(cf?' (محجوزة)':'')+(off?' (غير متاحة)':'')+'</option>'}).join('');
+function itemOpts(dF,dT,sel,except,q){
+  const nq=norm(q||'');
+  return Object.keys(S.items).sort().filter(c=>c===sel||!nq||norm(c+' '+(S.items[c].name||'')+' '+(S.items[c].color||'')).includes(nq)).map(c=>{const it=S.items[c];const cf=dF&&dT&&dT>=dF?conflict(c,dF,dT,except):null;const off=it.off;return '<option value="'+E(c)+'" '+(c===sel?'selected':'')+(off?' disabled':'')+'>'+E(c)+' · '+E(it.name||'')+' · '+mm(it.rent)+(cf?' (محجوزة في التواريخ دي)':'')+(off?' (غير متاحة)':'')+'</option>'}).join('');
 }
 function bkModal(id){
   return function(){
@@ -956,8 +957,8 @@ const A={
   async saveClient(id){
     const name=val('cn').trim(),mob=phoneN(val('cp'));
     if(!name){toast('اكتبي الاسم');return}
-    const dup=Object.keys(S.clients).find(k=>k!==id&&mob&&S.clients[k].mobile===mob);
-    if(dup){toast('الموبايل ده متسجّل باسم '+S.clients[dup].name);return}
+    const dup=Object.keys(S.clients).find(k=>k!==id&&norm(S.clients[k].name)===norm(name)&&(S.clients[k].mobile||'')===mob);
+    if(dup){toast('العميلة دي متسجّلة قبل كده بنفس الاسم والموبايل');return}
     const d={name,mobile:mob,notes:val('cno').trim()};MKEYS.forEach(k=>d[k]=val('m_'+k).trim());
     const cid=id||'c'+uid();
     if(await run(async()=>{await save('clients',cid,Object.assign({},S.clients[id]||{},d));logA(id?'تعديل عميلة':'عميلة جديدة',name)},'اتحفظت')){closeM()}
@@ -1001,25 +1002,33 @@ const A={
     const it=sel?S.items[sel]:null;
     const sl=Array.from(new Set(sellers().concat(Object.keys(S.users).map(k=>S.users[k].name)))).filter(Boolean);
     openM(sheet(e?'تعديل الحجز':'حجز جديد',
-     (e?'<p class="sub">تعديل #'+E(bkNo(e))+' للعميلة <b>'+E(c.name||'')+'</b>. كل تعديل بيتسجّل في سجل الحركة.</p>':'<div class="fg">'+fld('اسم العميلة','<input class="in" id="bn" list="cdl" value="'+E(c.name||'')+'" onchange="A.pickClient(this.value)" autocomplete="off"><datalist id="cdl">'+Object.keys(S.clients).map(k=>'<option value="'+E(S.clients[k].name)+'">'+E(S.clients[k].mobile||'')+'</option>').join('')+'</datalist>')+fld('الموبايل','<input class="in" id="bp" inputmode="tel" value="'+E(c.mobile||'')+'" onchange="A.pickClientP(this.value)">')+'</div><div id="cnote" class="sub">لو الموبايل متسجّل البرنامج هيستخدم نفس الملف.</div>')
+     (e?'<p class="sub">تعديل #'+E(bkNo(e))+' للعميلة <b>'+E(c.name||'')+'</b>. كل تعديل بيتسجّل في سجل الحركة.</p>':'<div class="fg">'+fld('اسم العميلة','<input class="in" id="bn" list="cdl" value="'+E(c.name||'')+'" onchange="A.pickClient(this.value)" autocomplete="off"><datalist id="cdl">'+Object.keys(S.clients).map(k=>'<option value="'+E(S.clients[k].name)+'">'+E(S.clients[k].mobile||'')+'</option>').join('')+'</datalist>')+fld('الموبايل','<input class="in" id="bp" inputmode="tel" value="'+E(c.mobile||'')+'" onchange="A.pickClientP(this.value)">')+'</div><div id="cnote" class="sub">ممكن أكتر من اسم على نفس الموبايل، وكل اسم ليه ملف وإيصال باسمه.</div>')
      +'<div class="fg">'+fld('تاريخ التسليم للعميلة','<input class="in" type="date" id="bd1" value="'+dF+'" onchange="A.refItems()">')+fld('الساعة','<input class="in" type="time" id="bt1" value="'+(e?e.deliverTime||'19:00':'19:00')+'">')+fld('تاريخ الاستلام المتوقع','<input class="in" type="date" id="bd2" value="'+dT+'" onchange="A.refItems()">')+fld('الساعة','<input class="in" type="time" id="bt2" value="'+(e?e.returnTime||'16:00':'16:00')+'">')+'</div>'
-     +fld('القطعة','<select class="in" id="bi" onchange="A.itemPick(this.value)"><option value="">اختاري قطعة</option>'+itemOpts(dF,dT,sel,editId)+'</select>')
+     +fld('القطعة','<input class="in" id="bisq" placeholder="ابحثي بالكود أو الاسم أو اللون" oninput="A.refItems()" autocomplete="off" style="margin-bottom:6px"><select class="in" id="bi" onchange="A.itemPick(this.value)"><option value="">اختاري قطعة</option>'+itemOpts(dF,dT,sel,editId)+'</select><div id="binote" style="margin-top:6px"></div>')
      +'<div class="fg">'+fld('البائعة','<select class="in" id="bs"><option value="">—</option>'+sl.map(s=>'<option '+((e?e.seller:'')===s?'selected':'')+'>'+E(s)+'</option>').join('')+'</select>')+fld('إجمالي الإيجار','<input class="in" id="btot" inputmode="decimal" value="'+(e?e.total:(it?it.rent:''))+'">')+(can('discount')?fld('الخصم','<input class="in" id="bdis" inputmode="decimal" value="'+(e?e.discount||'':'')+'">'):'<input type="hidden" id="bdis" value="'+(e?e.discount||'':'')+'">')+fld('مبلغ التأمين (إجباري)','<input class="in" id="bdep" inputmode="decimal" value="'+(e?e.dep:(it?it.deposit:''))+'">')+'</div>'
      +(e?'':'<div class="fg">'+fld('العربون دلوقتي','<input class="in" id="bpay" inputmode="decimal">')+fld('طريقة الدفع','<select class="in" id="bpm">'+METHODS.map(m=>'<option>'+m+'</option>').join('')+'</select>')+'</div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bdc" checked> التأمين اتدفع دلوقتي</label>')
      +(e?'':'<details class="acc"><summary>مقاسات العميلة (اختياري)</summary><div class="fg" style="margin-top:8px">'+MKEYS.map(k=>fld(MLAB[k],'<input class="in" id="bm_'+k+'" inputmode="decimal" value="'+E(c[k]||'')+'">')).join('')+'</div></details>')
      +fld('ملاحظات','<textarea class="in" id="bno">'+E(e?e.notes||'':'')+'</textarea>')+(e?'':'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="bshow" checked> افتحي الإيصال بعد التسجيل (إرسال واتساب أو طباعة)</label>')
      +'<button class="btn" onclick="A.saveBk(\''+(editId||'')+'\')">'+(e?'حفظ التعديل':'تسجيل الحجز')+'</button>',1),{st:1});
+    setTimeout(()=>A.itemNote(),0);
   },
-  pickClient(v){const k=Object.keys(S.clients).find(x=>S.clients[x].name===v);if(k){$('#bp').value=S.clients[k].mobile||'';MKEYS.forEach(m=>{const e=document.getElementById('bm_'+m);if(e)e.value=S.clients[k][m]||''});$('#cnote').textContent='عميلة موجودة. هيتم استخدام ملفها.'}},
-  pickClientP(v){const p=phoneN(v);const k=Object.keys(S.clients).find(x=>S.clients[x].mobile===p);if(k){$('#bn').value=S.clients[k].name;$('#cnote').textContent='الموبايل ده متسجّل. هيتم استخدام ملف '+S.clients[k].name+'.'}},
-  refItems(){const s=$('#bi'),cur=s.value;s.innerHTML='<option value="">اختاري قطعة</option>'+itemOpts(val('bd1'),val('bd2'),cur,A._edit)},
-  itemPick(c){const it=S.items[c];if(it&&!A._edit){$('#btot').value=it.rent||'';$('#bdep').value=it.deposit||''}},
+  pickClient(v){const ph0=phoneN(val('bp'));const ks=Object.keys(S.clients).filter(x=>S.clients[x].name===v);const k=ks.find(x=>ph0&&S.clients[x].mobile===ph0)||ks[0];if(k){if(!ph0||S.clients[k].mobile!==ph0)$('#bp').value=S.clients[k].mobile||'';MKEYS.forEach(m=>{const e=document.getElementById('bm_'+m);if(e)e.value=S.clients[k][m]||''});$('#cnote').textContent='عميلة موجودة. هيتم استخدام ملفها.'}},
+  pickClientP(v){const p=phoneN(v);const ks=p?Object.keys(S.clients).filter(x=>S.clients[x].mobile===p):[];const nm=($('#bn').value||'').trim(),nn=norm(nm),n=$('#cnote');if(!ks.length){if(n)n.textContent='رقم جديد. هتتسجّل عميلة جديدة.';return}
+    const hit=ks.find(x=>norm(S.clients[x].name)===nn);
+    if(!nm){$('#bn').value=S.clients[ks[0]].name;if(n)n.textContent=ks.length>1?'الرقم ده عليه '+ks.length+' أسماء: '+ks.map(x=>S.clients[x].name).join(' · ')+'. اكتبي أو اختاري الاسم الصح.':'الموبايل ده متسجّل. هيتم استخدام ملف '+S.clients[ks[0]].name+'.';return}
+    if(n)n.textContent=hit?'عميلة موجودة. هيتم استخدام ملفها.':'الرقم ده متسجّل باسم '+ks.map(x=>S.clients[x].name).join(' · ')+'. الاسم '+nm+' هيتسجّل عميلة جديدة بنفس الرقم.'},
+  refItems(){const s=$('#bi'),cur=s.value;s.innerHTML='<option value="">اختاري قطعة</option>'+itemOpts(val('bd1'),val('bd2'),cur,A._edit,val('bisq'));A.itemNote()},
+  itemNote(){const n=$('#binote'),c=val('bi');if(!n)return;if(!c){n.innerHTML='';return}
+    const d1=val('bd1'),d2=val('bd2'),cf=d1&&d2&&d2>=d1?conflict(c,d1,d2,A._edit):null;
+    const bs=bkList().filter(b=>b.itemCode===c&&(b.status==='booked'||b.status==='delivered')&&b.id!==A._edit).sort((a,b)=>a.deliverDate<b.deliverDate?-1:1);
+    n.innerHTML=(cf?'<span class="tag bad" style="white-space:normal">محجوزة في الفترة دي ('+fd(cf.deliverDate)+' ← '+fd(cf.returnDate)+'). غيّري التواريخ أو اختاري قطعة تانية.</span>':'<span class="tag good">متاحة في التواريخ دي</span>')+(bs.length?'<div class="sub" style="margin-top:4px">حجوزاتها: '+bs.slice(0,6).map(b=>fd(b.deliverDate)+' ← '+fd(b.returnDate)).join(' · ')+'</div>':'')},
+  itemPick(c){const it=S.items[c];if(it&&!A._edit){$('#btot').value=it.rent||'';$('#bdep').value=it.deposit||''}A.itemNote()},
   async saveBk(editId){
     const e=editId?S.bookings[editId]:null;
     const d1=val('bd1'),d2=val('bd2'),code=val('bi'),total=+val('btot')||0,dis=+val('bdis')||0,dep=+val('bdep')||0;
     if(!d1||!d2||d2<d1){toast('تواريخ التسليم والاستلام مش مظبوطة');return}
     if(!code){toast('اختاري القطعة');return}
-    if(conflict(code,d1,d2,editId)){toast('القطعة دي محجوزة أو تحت التجهيز في الفترة دي');return}
+    {const cf=conflict(code,d1,d2,editId);if(cf){toast('القطعة دي محجوزة من '+fd(cf.deliverDate)+' لـ '+fd(endOf(cf))+'. اختاري تواريخ تانية');return}}
     if(total<=0){toast('اكتبي إجمالي الإيجار');return}
     if(dep<=0){toast('مبلغ التأمين إجباري');return}
     if(dis>total){toast('الخصم أكبر من الإيجار');return}
@@ -1031,8 +1040,9 @@ const A={
     const name=val('bn').trim(),ph=phoneN(val('bp'));
     if(!name){toast('اكتبي اسم العميلة');return}
     const pay=+val('bpay')||0;if(pay>total-dis){toast('العربون أكبر من الإجمالي');return}
-    let cid=Object.keys(S.clients).find(k=>ph&&S.clients[k].mobile===ph);
-    if(!cid)cid=Object.keys(S.clients).find(k=>norm(S.clients[k].name)===norm(name)&&(!ph||!S.clients[k].mobile));
+    const nn=norm(name);
+    let cid=Object.keys(S.clients).find(k=>ph&&S.clients[k].mobile===ph&&norm(S.clients[k].name)===nn);
+    if(!cid)cid=Object.keys(S.clients).find(k=>norm(S.clients[k].name)===nn&&(!ph||!S.clients[k].mobile));
     let newId=null;const showRc=!!(document.getElementById('bshow')&&document.getElementById('bshow').checked);
     const ok=await run(async()=>{
       const md={};MKEYS.forEach(k=>md[k]=val('bm_'+k).trim());
@@ -1081,7 +1091,7 @@ const A={
       +fld('ملاحظات على الحالة (اختياري)','<input class="in" id="rn" placeholder="مثلاً: بقعة في الذيل أو سوستة محتاجة تغيير">')
       +fld('القطعة هتبقى جاهزة للإيجار من','<input class="in" type="date" id="ra" value="'+addD(t,prepDays())+'">')
       +(mon?fld('غرامة التأخير ('+late+' يوم'+(+it.lateFee?' × '+mm(it.lateFee):'')+')','<input class="in" id="rl" inputmode="decimal" value="'+lf+'">')+fld('غرامة تلف تتخصم من التأمين','<input class="in" id="rf" inputmode="decimal" value="0">')+fld('طريقة رد التأمين','<select class="in" id="pm">'+METHODS.map(m=>'<option>'+m+'</option>').join('')+'</select>')+(remain(b)>0?fld('باقي إيجار لسه مقبوضش (هيتحصّل دلوقتي)','<input class="in" id="rr" inputmode="decimal" value="'+remain(b)+'">'):'<input type="hidden" id="rr" value="0">'):'<input type="hidden" id="rl" value="0"><input type="hidden" id="rf" value="0"><input type="hidden" id="rr" value="0"><select id="pm" style="display:none"><option>كاش</option></select>')+'</div>'
-      +(mon?'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rrf" checked> رد باقي التأمين للعميلة دلوقتي</label>':'')
+      +(mon?'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rrf" checked> رد باقي التأمين للعميلة دلوقتي (تلقائي)</label>':'<p class="sub">باقي التأمين بيتردّ للعميلة تلقائيًا مع الاستلام.</p>')
       +'<button class="btn good" onclick="A.saveReceive(\''+id+'\')">تأكيد الاستلام</button>'),{st:1});
   },
   async saveReceive(id){
@@ -1089,7 +1099,7 @@ const A={
     const held=depIn(b)-depOut(b);
     if(fine>held+0.001){toast('الغرامات ('+mm(fine)+') أكبر من التأمين المقبوض ('+mm(held)+')');return}
     if(rr>remain(b)+0.001){toast('المبلغ أكبر من المتبقي');return}
-    const doRef=can('money')&&$('#rrf')&&$('#rrf').checked;
+    const doRef=$('#rrf')?$('#rrf').checked:true;
     if(await run(async()=>{
       if(rr>0)await save('payments','p'+uid(),{bookingId:id,amount:rr,method:val('pm'),kind:'rent',label:'باقي الإيجار',day:t,at:t+'T'+nowT(),clientName:cn});
       if(doRef&&held-fine>0)await save('payments','p'+uid(),{bookingId:id,amount:held-fine,method:val('pm'),kind:'refund',label:'رد تأمين',day:t,at:t+'T'+nowT(),clientName:cn});
