@@ -1050,7 +1050,7 @@ function topItem(){
   const k=Object.keys(cnt).filter(c=>S.items[c]).sort((a,b)=>cnt[b]-cnt[a])[0];return k?[k,cnt[k]]:null;
 }
 function homeArch(){
-  const L=Object.keys(S.items).filter(c=>S.photos[c]&&!S.items[c].off).slice(0,14);
+  const L=Object.keys(S.items).filter(c=>S.photos[c]&&!S.items[c].off).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
   const full=(U.me.name||'').trim().split(' ')[0],hr=new Date().getHours(),gr=hr<12?'صباح الخير':hr<18?'نهارك سعيد':'مساء الخير';
   const n=Object.keys(S.items).length,t=TODAY(),bs=bkList();
   const i=L.length?((U.si||0)%L.length):0,c=L[i];
